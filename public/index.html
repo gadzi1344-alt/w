@@ -61,6 +61,7 @@
   #plList{min-width:0}
   #plList button{display:block;width:100%;min-width:0;max-width:100%;padding:9px 14px;border-radius:999px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;box-sizing:border-box}
   #plList button.active{background:#ffffff1c;color:#fff}
+  .sg-empty{padding:12px;font-size:13px;color:var(--dim)}
   .nav button.active::before{display:none}
 
   /* Подписи плавно выезжают при наведении, в свёрнутом виде скрыты */
@@ -162,6 +163,12 @@
   .btns button:hover{color:var(--txt)}
   .btns button svg{width:18px;height:18px;fill:currentColor}
   .btns .main{width:36px;height:36px;background:var(--txt);color:#000}
+  .btns .rep{position:relative;color:var(--dim);transition:color .2s}
+  .btns .rep svg{transition:transform .3s var(--ease)}
+  .btns .rep:hover{color:var(--txt)}
+  .btns .rep.on{color:#fff}
+  .btns .rep.one::after{content:"1";position:absolute;right:-1px;top:-2px;font-size:9px;font-weight:800;color:#000;background:#fff;width:13px;height:13px;border-radius:50%;display:grid;place-items:center;line-height:1}
+  .btns .rep.on:active svg{transform:scale(.9)}
   .btns .main:hover{color:#000;transform:scale(1.06)}
   .btns .main svg{width:15px;height:15px}
   .bar{display:flex;align-items:center;gap:10px;font-size:11px;color:var(--dim);font-variant-numeric:tabular-nums}
@@ -618,6 +625,7 @@
         <button id="prev" title="Назад"><svg viewBox="0 0 24 24"><path d="M6 6h2v12H6zM20 6v12L9 12z"/></svg></button>
         <button class="main" id="toggle" title="Играть"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></button>
         <button id="next" title="Вперед"><svg viewBox="0 0 24 24"><path d="M16 6h2v12h-2zM4 6v12l11-6z"/></svg></button>
+        <button id="rep" class="rep" title="Повтор"></button>
       </div>
       <div class="bar">
         <span id="cur">0:00</span>
@@ -653,6 +661,7 @@
         <button id="fPrev" title="Назад"><svg viewBox="0 0 24 24"><path d="M6 6h2v12H6zM20 6v12L9 12z"/></svg></button>
         <button class="main" id="fToggle" title="Играть"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></button>
         <button id="fNext" title="Вперед"><svg viewBox="0 0 24 24"><path d="M16 6h2v12h-2zM4 6v12l11-6z"/></svg></button>
+        <button id="fRep" class="rep" title="Повтор"></button>
       </div>
       <div class="bar">
         <span id="fCur">0:00</span>
@@ -1020,7 +1029,33 @@ $('#prev').onclick = () => {
   const i = currentIndex();
   play(i <= 0 ? playQueue.length - 1 : i - 1, 0, playQueue);
 };
-audio.onended = () => $('#next').onclick();
+// Повтор: 0 — выключен (после последнего трека остановка), 1 — весь список, 2 — один трек
+let repeatMode = Number(localStorage.getItem('wave.repeat')) || 0;
+const REP_SVG = '<svg viewBox="0 0 24 24"><path d="M7 7h10v3l4-4-4-4v3H5v6h2zM17 17H7v-3l-4 4 4 4v-3h12v-6h-2z"/></svg>';
+const REP_TITLE = ['Повтор выключен', 'Повтор: весь список', 'Повтор: один трек'];
+function paintRepeat() {
+  ['#rep', '#fRep'].forEach((sel) => {
+    const b = $(sel);
+    if (!b) return;
+    b.innerHTML = REP_SVG;
+    b.classList.toggle('on', repeatMode > 0);
+    b.classList.toggle('one', repeatMode === 2);
+    b.title = REP_TITLE[repeatMode];
+  });
+}
+function cycleRepeat() {
+  repeatMode = (repeatMode + 1) % 3;
+  try { localStorage.setItem('wave.repeat', String(repeatMode)); } catch (_) {}
+  paintRepeat();
+  toast(REP_TITLE[repeatMode]);
+}
+$('#rep').onclick = cycleRepeat;
+$('#fRep').onclick = cycleRepeat;
+audio.onended = () => {
+  if (repeatMode === 2) { audio.currentTime = 0; audio.play().catch(() => {}); return; }
+  if (repeatMode === 0 && currentIndex() >= playQueue.length - 1) { setPlayIcon(); return; }
+  $('#next').onclick();
+};
 audio.onplay = () => { setPlayIcon(); document.body.classList.remove('paused'); };
 audio.onpause = () => { setPlayIcon(); document.body.classList.add('paused'); saveState(true); };
 audio.addEventListener('loadedmetadata', () => {
@@ -1889,21 +1924,53 @@ function renderMyShelves() {
 // ---------- Подсказки поиска: артисты кружками (в окне поиска) ----------
 const sxSug = $('#sxSug');
 let sgId = 0, sgTimer;
-function drawSg(q, arts) {
-  sxSug.innerHTML = (arts.length ? `<div class="sg-art">${arts.slice(0, 8).map((a, i) =>
-    `<button type="button" class="sg-a" style="--i:${i}" data-sg-artist="${esc(a.id)}"><i style="${bg(a.cover)}">${a.cover ? '' : esc(a.name[0] || '')}</i><span>${esc(a.name)}</span></button>`).join('')}</div>` : '') +
+// Поиск: нормализуем строку (регистр, ё, знаки), чтобы сравнение было честным
+const normQ = (x) => String(x || '').toLowerCase().replace(/ё/g, 'е').replace(/[^\p{L}\p{N}]+/gu, '');
+// Артисты из истории и избранного: показываем мгновенно, без запроса к серверу
+function localArtists(q) {
+  const k = normQ(q), seen = new Map();
+  [...recent, ...likes].forEach((t) => {
+    if (!t || !Array.isArray(t.artists)) return;
+    t.artists.forEach((a) => {
+      if (!a || a.id == null || !normQ(a.name).includes(k)) return;
+      if (!seen.has(String(a.id))) seen.set(String(a.id), { id: a.id, name: a.name, cover: artCov.get(String(a.id)) || '' });
+    });
+  });
+  return [...seen.values()];
+}
+const sgCache = new Map();
+// Оставляем только тех, у кого имя действительно содержит запрос: «фигня» не даст случайных артистов
+const relevantArtists = (q, arts) => { const k = normQ(q); return arts.filter((a) => normQ(a.name).includes(k)); };
+function drawSg(q, arts, final) {
+  const items = relevantArtists(q, arts).slice(0, 8);
+  if (!items.length) {
+    sxSug.innerHTML = final && normQ(q).length >= 2 ? '<div class="sg-empty">Ничего не найдено</div>' : '';
+    return;
+  }
+  sxSug.innerHTML = `<div class="sg-art">${items.map((a, i) =>
+    `<button type="button" class="sg-a" style="--i:${i}" data-sg-artist="${esc(a.id)}"><i style="${bg(a.cover)}">${a.cover ? '' : esc(a.name[0] || '')}</i><span>${esc(a.name)}</span></button>`).join('')}</div>` +
     `<button type="button" class="sg-q" data-sg-q>Искать <b>«${esc(q)}»</b></button>`;
 }
 sxInput.addEventListener('input', () => {
   clearTimeout(sgTimer);
   const q = sxInput.value.trim();
-  if (q.length < 2) { sgId++; sxSug.innerHTML = ''; return; }
+  if (!normQ(q)) { sgId++; sxSug.innerHTML = ''; return; }
+  const local = localArtists(q);
+  drawSg(q, local, false);
+  if (normQ(q).length < 2) return;
   sgTimer = setTimeout(async () => {
     const my = ++sgId;
-    let arts = [];
-    try { arts = (await api('/api/artists?q=' + enc(q))).artists || []; } catch (_) {}
-    if (my === sgId && sxInput.value.trim() === q) drawSg(q, arts);
-  }, 250);
+    const key = normQ(q);
+    let arts = sgCache.get(key);
+    if (!arts) {
+      try { arts = (await api('/api/artists?q=' + enc(q))).artists || []; } catch (_) { arts = []; }
+      if (sgCache.size > 200) sgCache.clear();
+      sgCache.set(key, arts);
+    }
+    if (my !== sgId || sxInput.value.trim() !== q) return;
+    const extra = arts.filter((a) => !local.some((l) => String(l.id) === String(a.id)));
+    drawSg(q, [...local, ...extra], true);
+  }, 120);
 });
 sxSug.addEventListener('click', (e) => {
   const a = e.target.closest('[data-sg-artist]');
@@ -1919,7 +1986,17 @@ renderPlaylists();
 restoreState();
 loadMe();
 showHome();
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js');
+paintRepeat();
+if ('serviceWorker' in navigator) {
+  const hadController = !!navigator.serviceWorker.controller;
+  let reloading = false;
+  // Новая версия приложения подхватывается сама: перезагружаем страницу один раз, когда сервис-воркер обновился
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadController && !reloading) { reloading = true; location.reload(); } });
+  navigator.serviceWorker.register('/sw.js').then((r) => r.update()).catch(() => {});
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) navigator.serviceWorker.getRegistration().then((r) => r && r.update()).catch(() => {});
+  });
+}
 </script>
 </body>
 </html>
