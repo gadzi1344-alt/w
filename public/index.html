@@ -73,8 +73,9 @@
   .pf-sw i{position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 2px 6px #0006;transition:transform .35s var(--ease)}
   .pf-sw.on{background:#34c759}
   .pf-sw.on i{transform:translateX(20px)}
-  /* Чёрно-белая тема: всё интерфейс и обложки без цвета */
-  body.bw{filter:grayscale(1);transition:filter .5s}
+  /* Светлая тема: инверсия с сохранением оттенков; обложки инвертируются обратно и остаются как были */
+  body.bw{filter:invert(1) hue-rotate(180deg);transition:filter .5s}
+  body.bw .thumb,body.bw .pc-cover,body.bw .mini,body.bw #nowCover,body.bw .ph .cover,body.bw .ph .avatar,body.bw .ac-pic,body.bw .ad-t i,body.bw .sg-a i{filter:invert(1) hue-rotate(180deg)}
   /* Liquid Glass: прозрачные стеклянные панели с размытием фона и бликом по краю */
   body.glass{background:radial-gradient(900px 600px at 12% -12%,#4a5f8a40,transparent 60%),radial-gradient(800px 520px at 108% 112%,#7a4a8a33,transparent 60%),#0a0a0a}
   body.glass .player,body.glass .tabbar,body.glass .nav,body.glass .ad-card,body.glass .pf-stat,body.glass .pf-row,body.glass .search input,body.glass .pf-in{
@@ -183,13 +184,14 @@
   .btns button:hover{color:var(--txt)}
   .btns button svg{width:18px;height:18px;fill:currentColor}
   .btns .main{width:36px;height:36px;background:var(--txt);color:#000}
-  .btns{position:relative}
-  .btns .rep{position:absolute;left:100%;top:50%;transform:translateY(-50%);margin-left:14px;color:var(--dim);transition:color .2s}
-  .btns .rep svg{transition:transform .3s var(--ease)}
-  .btns .rep:hover{color:var(--txt)}
-  .btns .rep.on{color:#fff}
-  .btns .rep.one::after{content:"1";position:absolute;right:-1px;top:-2px;font-size:9px;font-weight:800;color:#000;background:#fff;width:13px;height:13px;border-radius:50%;display:grid;place-items:center;line-height:1}
-  .btns .rep.on:active svg{transform:scale(.9)}
+  .btnrow{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;width:100%}
+  .rprow{display:flex;justify-content:flex-end;padding-right:6px}
+  .rep{position:relative;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;color:var(--dim);transition:color .2s,background .25s}
+  .rep svg{width:22px;height:22px;fill:currentColor;transition:transform .3s var(--ease)}
+  .rep:hover{color:var(--txt);background:#ffffff0f}
+  .rep.on{color:#fff}
+  .rep.one::after{content:"1";position:absolute;right:-1px;top:-2px;font-size:9px;font-weight:800;color:#000;background:#fff;width:13px;height:13px;border-radius:50%;display:grid;place-items:center;line-height:1}
+  .rep.on:active svg{transform:scale(.9)}
   .btns .main:hover{color:#000;transform:scale(1.06)}
   .btns .main svg{width:15px;height:15px}
   .bar{display:flex;align-items:center;gap:10px;font-size:11px;color:var(--dim);font-variant-numeric:tabular-nums}
@@ -642,12 +644,11 @@
   <div class="center">
     <div class="mini" id="nowCover"></div>
     <div class="ctrl">
-      <div class="btns">
+      <div class="btnrow"><i></i><div class="btns">
         <button id="prev" title="Назад"><svg viewBox="0 0 24 24"><path d="M6 6h2v12H6zM20 6v12L9 12z"/></svg></button>
         <button class="main" id="toggle" title="Играть"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></button>
         <button id="next" title="Вперед"><svg viewBox="0 0 24 24"><path d="M16 6h2v12h-2zM4 6v12l11-6z"/></svg></button>
-        <button id="rep" class="rep" title="Повтор"></button>
-      </div>
+        </div><div class="rprow"><button id="rep" class="rep" title="Повтор"></button></div></div>
       <div class="bar">
         <span id="cur">0:00</span>
         <input type="range" id="seek" min="0" max="100" step="0.1" value="0">
@@ -678,12 +679,11 @@
       <button class="like" id="fLike" title="Нравится"><svg viewBox="0 0 24 24"><path d="M12 20.5s-7.5-4.6-9.6-9.2C.9 8.2 2.8 4.5 6.6 4.5c2.3 0 3.8 1.3 5.4 3.1 1.6-1.8 3.1-3.1 5.4-3.1 3.8 0 5.7 3.7 4.2 6.8-2.1 4.6-9.6 9.2-9.6 9.2z"/></svg></button>
     </div>
     <div class="ctrl">
-      <div class="btns">
+      <div class="btnrow"><i></i><div class="btns">
         <button id="fPrev" title="Назад"><svg viewBox="0 0 24 24"><path d="M6 6h2v12H6zM20 6v12L9 12z"/></svg></button>
         <button class="main" id="fToggle" title="Играть"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></button>
         <button id="fNext" title="Вперед"><svg viewBox="0 0 24 24"><path d="M16 6h2v12h-2zM4 6v12l11-6z"/></svg></button>
-        <button id="fRep" class="rep" title="Повтор"></button>
-      </div>
+        </div><div class="rprow"><button id="fRep" class="rep" title="Повтор"></button></div></div>
       <div class="bar">
         <span id="fCur">0:00</span>
         <input type="range" id="fSeek" min="0" max="100" step="0.1" value="0">
@@ -1703,6 +1703,7 @@ function renderPf() {
 // Внешний вид: чёрно-белая тема и Liquid Glass. Хранится на этом устройстве.
 let look = {};
 try { look = JSON.parse(localStorage.getItem('wave.look') || '{}'); } catch (_) { look = {}; }
+look.bw = false; // при заходе всегда тёмная тема
 function applyLook() {
   document.body.classList.toggle('bw', !!look.bw);
   document.body.classList.toggle('glass', !!look.glass);
@@ -1711,7 +1712,7 @@ function renderSettings() {
   const row = (k, title, sub) => `<div class="pf-row"><div><b>${title}</b><small>${sub}</small></div><button class="pf-sw${look[k] ? ' on' : ''}" data-pf="sw" data-k="${k}" aria-label="${title}"><i></i></button></div>`;
   pfBody.innerHTML = `
     <div class="pf-set-h">Настройки</div>
-    <div class="st" style="--i:1">${row('bw', 'Чёрно-белая', 'Весь интерфейс без цвета')}${row('glass', 'Liquid Glass', 'Стеклянные панели и плеер')}</div>
+    <div class="st" style="--i:1">${row('bw', 'Светлая тема', 'Белый дизайн вместо чёрного')}${row('glass', 'Liquid Glass', 'Стеклянные панели и плеер')}</div>
     <div class="st" style="--i:2;margin-top:14px"><button class="pf-btn" data-pf="back">Назад</button></div>`;
 }
 function renderGuest() {
