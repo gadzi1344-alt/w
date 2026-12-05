@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import Database from 'better-sqlite3';
+import { startBot } from './bot.js';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC = path.join(root, 'public');
@@ -34,7 +35,13 @@ function d1(db) {
     batch: async (list) => db.transaction(() => list.map((s) => s._run()))(),
   };
 }
-const env = { DB: d1(sqlite), YAM_TOKEN: process.env.YAM_TOKEN, ADMIN_USER: process.env.ADMIN_USER, ADMIN_CODE: process.env.ADMIN_CODE };
+const env = {
+  DB: d1(sqlite),
+  YAM_TOKEN: process.env.YAM_TOKEN,
+  TG_BOT_TOKEN: process.env.TG_BOT_TOKEN,
+  TG_BOT_USERNAME: process.env.TG_BOT_USERNAME,
+  ADMIN_TG: process.env.ADMIN_TG,
+};
 
 const load = (f) => import(pathToFileURL(path.join(root, 'functions/api', f)).href);
 const apiMain = await load('[action].js');
@@ -45,14 +52,14 @@ const MIME = {
   '.png': 'image/png', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.ico': 'image/x-icon',
 };
 
-// Защита от перебора паролей: 10 попыток входа/регистрации за 10 минут с одного IP
+// Ограничение запросов входа: 30 за 10 минут с одного IP
 const hits = new Map();
 function limited(ip) {
   const now = Date.now();
   const list = (hits.get(ip) || []).filter((t) => now - t < 600000);
   list.push(now);
   hits.set(ip, list);
-  return list.length > 10;
+  return list.length > 30;
 }
 setInterval(() => { const now = Date.now(); for (const [k, v] of hits) if (!v.some((t) => now - t < 600000)) hits.delete(k); }, 600000).unref();
 
@@ -79,8 +86,8 @@ async function handleApi(req, res, url) {
   if (!handler) return sendJson(res, 405, { error: 'Метод не поддерживается' });
 
   const ip = String(req.headers['x-real-ip'] || req.socket.remoteAddress);
-  if (um && req.method === 'POST' && ['login', 'register'].includes(um[1]) && limited(ip))
-    return sendJson(res, 429, { error: 'Слишком много попыток. Подождите несколько минут.' });
+  if (um && req.method === 'POST' && ['tg', 'tglogin'].includes(um[1]) && limited(ip))
+    return sendJson(res, 429, { error: 'Слишком много попыток входа. Подождите несколько минут.' });
 
   let body;
   if (req.method !== 'GET' && req.method !== 'HEAD') {
@@ -128,6 +135,8 @@ const server = http.createServer(async (req, res) => {
 });
 
 server.listen(PORT, HOST, () => console.log(`Wave: http://${HOST}:${PORT}  (БД: ${DB_PATH})`));
+if (process.env.TG_BOT_TOKEN && process.env.PUBLIC_URL) startBot({ token: process.env.TG_BOT_TOKEN, url: process.env.PUBLIC_URL });
+else console.log('Telegram-бот выключен: задайте TG_BOT_TOKEN и PUBLIC_URL в .env');
 const stop = () => { server.close(); sqlite.close(); process.exit(0); };
 process.on('SIGTERM', stop);
 process.on('SIGINT', stop);

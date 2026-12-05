@@ -6,6 +6,7 @@
 <title>Wave</title>
 <link rel="manifest" href="/manifest.json">
 <meta name="theme-color" content="#0a0a0a">
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -481,6 +482,8 @@
   .pf-x:hover{transform:rotate(90deg);background:#ffffff24}
   .pf-ava{width:92px;height:92px;border-radius:50%;margin:14px auto 16px;display:grid;place-items:center;font-size:40px;font-weight:800;position:relative;background:linear-gradient(135deg,hsl(var(--h) 70% 55%),hsl(calc(var(--h) + 50) 70% 35%))}
   .pf-ava::before{content:"";position:absolute;inset:-7px;border-radius:50%;background:conic-gradient(hsl(var(--h) 90% 65%),transparent 65%,hsl(var(--h) 90% 65%));-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 2px),#000 calc(100% - 1px));mask:radial-gradient(farthest-side,transparent calc(100% - 2px),#000 calc(100% - 1px));animation:spin 6s linear infinite}
+  .pf-guest{color:var(--muted)}
+  .pf-guest svg{width:42px;height:42px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round}
   .pf-name{text-align:center;font-weight:800;font-size:24px;letter-spacing:-.5px}
   .pf-role{text-align:center;color:var(--muted);font-size:12px;margin-top:4px}
   .pf-time{margin:26px auto 10px;position:relative;width:200px;height:200px}
@@ -1409,12 +1412,29 @@ async function post(path, body) {
   if (!r.ok) throw new Error(d.error || `Ошибка ${r.status}`);
   return d;
 }
+const TG = window.Telegram && window.Telegram.WebApp;
+const inTg = !!(TG && TG.initData);
+if (inTg) {
+  try { TG.ready(); TG.expand(); TG.setHeaderColor('#0a0a0a'); TG.setBackgroundColor('#0a0a0a'); if (TG.disableVerticalSwipes) TG.disableVerticalSwipes(); } catch (_) {}
+}
 function paintMe() {
   const b = $('#meBtn');
-  b.innerHTML = me ? esc(me.name[0].toUpperCase()) : USER_SVG;
-  b.style.background = me ? `linear-gradient(135deg,hsl(${hueOf(me.name)} 70% 55%),hsl(${hueOf(me.name) + 50} 70% 35%))` : '';
+  if (me && me.photo) {
+    b.textContent = '';
+    b.style.cssText = `${bg(me.photo)};background-size:cover;background-position:center`;
+  } else if (me) {
+    b.textContent = me.name[0].toUpperCase();
+    b.style.cssText = `background:linear-gradient(135deg,hsl(${hueOf(me.name)} 70% 55%),hsl(${hueOf(me.name) + 50} 70% 35%))`;
+  } else {
+    b.innerHTML = USER_SVG;
+    b.style.cssText = '';
+  }
 }
-async function loadMe() { try { me = (await api('/api/u/me')).user; } catch (_) { me = null; } paintMe(); }
+// Внутри Telegram вход автоматический (по подписанным данным Mini App), в браузере — по cookie или виджету
+async function loadMe() {
+  try { me = inTg ? (await post('/api/u/tg', { initData: TG.initData })).user : (await api('/api/u/me')).user; } catch (_) { me = null; }
+  paintMe();
+}
 
 // Учёт времени прослушивания: считаем только реально проигранные секунды
 let lsAcc = 0, lsLast = 0;
@@ -1447,12 +1467,13 @@ $('#pfX').onclick = closePf;
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closePf(); });
 
 function renderPf() {
-  if (!me) return renderAuth('login');
+  if (!me) return renderGuest();
   const sec = me.listen_sec || 0, hu = hueOf(me.name);
   const days = Math.max(1, Math.ceil((Date.now() / 1000 - me.created) / 86400));
+  const ava = me.photo ? `${bg(me.photo)};background-size:cover;background-position:center` : '';
   pfBody.innerHTML = `
-    <div class="st" style="--i:0"><div class="pf-ava" style="--h:${hu}">${esc(me.name[0].toUpperCase())}</div>
-      <div class="pf-name">${esc(me.name)}</div><div class="pf-role">${me.admin ? 'Администратор' : 'Слушатель Wave'}</div></div>
+    <div class="st" style="--i:0"><div class="pf-ava" style="--h:${hu};${ava}">${me.photo ? '' : esc(me.name[0].toUpperCase())}</div>
+      <div class="pf-name">${esc(me.name)}</div><div class="pf-role">${me.admin ? 'Администратор' : me.username ? '@' + esc(me.username) : 'Слушатель Wave'}</div></div>
     <div class="st" style="--i:1"><div class="pf-time" style="--h:${hu}">
       <svg viewBox="0 0 120 120"><circle class="bg" cx="60" cy="60" r="54"/><circle class="fg" id="pfRing" cx="60" cy="60" r="54"/></svg>
       <div class="in"><b><i id="pfH" style="font-style:normal">0</i><small>ч</small></b><span id="pfM">0 мин</span></div></div>
@@ -1461,7 +1482,7 @@ function renderPf() {
       <div class="pf-stat"><b>${likes.length}</b><span>В избранном</span></div>
       <div class="pf-stat"><b>${playlists.length}</b><span>Плейлистов</span></div>
       <div class="pf-stat"><b>${days}</b><span>${days % 10 === 1 && days % 100 !== 11 ? 'день' : 'дн.'} в Wave</span></div></div></div>
-    <div class="st" style="--i:3;margin-top:14px">${me.admin ? '<button class="pf-btn pri" data-pf="admin">Админ-панель</button>' : ''}<button class="pf-btn red" data-pf="out">Выйти</button></div>`;
+    <div class="st" style="--i:3;margin-top:14px">${me.admin ? '<button class="pf-btn pri" data-pf="admin">Админ-панель</button>' : ''}${inTg ? '' : '<button class="pf-btn red" data-pf="out">Выйти</button>'}</div>`;
   const t0 = performance.now() + 500;
   (function tick(now) {
     const k = Math.min(1, Math.max(0, (now - t0) / 1500)), v = sec * (1 - Math.pow(1 - k, 3));
@@ -1474,40 +1495,44 @@ function renderPf() {
   requestAnimationFrame(() => requestAnimationFrame(() => { const r = $('#pfRing'); if (r) r.style.strokeDashoffset = 339.3 * (1 - (sec % 3600) / 3600); }));
 }
 
-function renderAuth(mode) {
-  const reg = mode === 'register';
+function renderGuest() {
   pfBody.innerHTML = `
-    <div class="st" style="--i:0"><div class="pf-tabs"><button data-pf="login" class="${reg ? '' : 'on'}">Вход</button><button data-pf="register" class="${reg ? 'on' : ''}">Регистрация</button></div></div>
-    <form id="authF" autocomplete="on">
-      <div class="st" style="--i:1"><div class="pf-h">${reg ? 'Создать аккаунт' : 'С возвращением'}</div>
-        <p class="pf-p">${reg ? 'Профиль сохранит время прослушивания' : 'Войдите, чтобы видеть свою статистику'}</p></div>
-      <div class="st" style="--i:2;margin-top:20px">
-        <input class="pf-in" name="name" placeholder="Имя пользователя" autocomplete="username" required>
-        ${reg ? '<input class="pf-in" name="email" type="email" placeholder="Почта (необязательно)" autocomplete="email">' : ''}
-        <input class="pf-in" name="password" type="password" placeholder="Пароль" minlength="6" autocomplete="${reg ? 'new-password' : 'current-password'}" required>
-        ${reg ? '<input class="pf-in" name="code" id="pfCode" placeholder="Админ-код" style="display:none">' : ''}</div>
-      <div class="st" style="--i:3"><div class="pf-err" id="pfErr"></div><button class="pf-btn pri" style="margin-top:0">${reg ? 'Зарегистрироваться' : 'Войти'}</button></div>
-    </form>`;
-  const f = $('#authF');
-  if (reg) f.name.oninput = () => { $('#pfCode').style.display = f.name.value.trim().toLowerCase() === 'bibnaq' ? '' : 'none'; };
-  f.onsubmit = async (e) => {
-    e.preventDefault();
-    try {
-      me = (await post('/api/u/' + (reg ? 'register' : 'login'), Object.fromEntries(new FormData(f)))).user;
-      paintMe(); renderPf();
-    } catch (er) { $('#pfErr').textContent = er.message; }
-  };
+    <div class="st" style="--i:0"><div class="pf-ava pf-guest" style="--h:210">${USER_SVG}</div></div>
+    <div class="st" style="--i:1"><div class="pf-h" style="text-align:center">Вход через Telegram</div>
+      <p class="pf-p" style="text-align:center">Аккаунт создаётся автоматически, имя и фото берутся из Telegram</p></div>
+    <div class="st" style="--i:2;margin-top:24px;display:flex;justify-content:center;min-height:48px" id="tgBox"></div>`;
+  mountTgWidget();
 }
+async function mountTgWidget() {
+  const box = $('#tgBox');
+  if (!box) return;
+  if (inTg) { box.innerHTML = '<button class="pf-btn pri" data-pf="retry">Повторить вход</button>'; return; }
+  let bot = '';
+  try { bot = (await api('/api/u/config')).bot; } catch (_) {}
+  if (!bot) { box.innerHTML = '<p class="pf-p" style="text-align:center">Вход через Telegram пока не настроен</p>'; return; }
+  const sc = document.createElement('script');
+  sc.async = true;
+  sc.src = 'https://telegram.org/js/telegram-widget.js?22';
+  sc.setAttribute('data-telegram-login', bot);
+  sc.setAttribute('data-size', 'large');
+  sc.setAttribute('data-radius', '14');
+  sc.setAttribute('data-onauth', 'onTgAuth(user)');
+  box.innerHTML = '';
+  box.appendChild(sc);
+}
+window.onTgAuth = async (u) => {
+  try { me = (await post('/api/u/tglogin', u)).user; paintMe(); renderPf(); } catch (er) { toast(er.message); }
+};
 pfEl.addEventListener('click', async (e) => {
   const b = e.target.closest('[data-pf]');
   if (!b) return;
   const a = b.dataset.pf;
-  if (a === 'login' || a === 'register') renderAuth(a);
-  else if (a === 'admin') { closePf(); showAdmin(); }
+  if (a === 'admin') { closePf(); showAdmin(); }
+  else if (a === 'retry') { await loadMe(); renderPf(); }
   else if (a === 'out') {
     flushListen();
     try { await post('/api/u/logout'); } catch (_) {}
-    me = null; paintMe(); renderAuth('login');
+    me = null; paintMe(); renderGuest();
   }
 });
 

@@ -3,6 +3,7 @@
 ```
 wave-player/
 ├── server.js               # Node.js-сервер: раздаёт public/ и обслуживает /api/*
+├── bot.js                  # Telegram-бот (кнопка «Открыть Wave»), запускается вместе с сервером
 ├── public/                 # интерфейс (index.html, PWA, иконки)
 ├── functions/api/          # серверная логика: поиск/стрим, аккаунты, подборки
 ├── deploy/                 # wave.service (systemd) и nginx.conf
@@ -26,7 +27,7 @@ cd /opt/wave && sudo -u wave npm install --omit=dev
 
 # Настройки
 sudo -u wave cp .env.example .env
-sudo -u wave nano .env        # YAM_TOKEN, ADMIN_CODE (длинный секретный код)
+sudo -u wave nano .env        # YAM_TOKEN и настройки Telegram (см. раздел ниже)
 sudo chmod 600 .env
 ```
 
@@ -51,12 +52,20 @@ sudo certbot --nginx -d wave.example.com
 
 Порт 3000 наружу открывать не нужно: сервер слушает только `127.0.0.1`, снаружи доступен nginx (80/443).
 
-## Админ-аккаунт
+## Telegram: бот, Mini App и вход
 
-Откройте сайт → кнопка профиля справа сверху → «Регистрация» → имя **bibnaq**.
-Появится поле «Админ-код» — введите `ADMIN_CODE` из `.env`. Без кода это имя занять нельзя.
-После входа в профиле появится «Админ-панель» (подборки и плейлисты для всех слушателей).
-Имя админа меняется переменной `ADMIN_USER`.
+Регистрации и паролей нет: аккаунт создаётся автоматически при входе через Telegram, имя и аватарка берутся из Telegram.
+
+1. В Telegram откройте **@BotFather** → `/newbot` → задайте имя и username (например, `wave_music_bot`). Скопируйте **токен**.
+2. В `/opt/wave/.env` заполните `TG_BOT_TOKEN`, `TG_BOT_USERNAME` (без @), `PUBLIC_URL` (ваш адрес с `https://`) и `ADMIN_TG` (username админа, по умолчанию `bibnaq`).
+3. `systemctl restart wave`. Бот сам поставит кнопку меню **Wave** и будет отвечать кнопкой «Открыть Wave» на любое сообщение.
+4. Чтобы вход работал и из обычного браузера: @BotFather → `/setdomain` → выберите бота → введите домен сайта (без https://).
+5. Откройте бота в Telegram, нажмите «Открыть Wave» — вы уже вошли.
+
+Админ: пользователь, чей Telegram-username (или числовой id) указан в `ADMIN_TG`. Id можно узнать у бота @userinfobot.
+Сайт должен открываться по **HTTPS** (Mini App не работает без него).
+
+Если сервер не достаёт до api.telegram.org, бот не ответит на сообщения, но вход в Mini App продолжит работать: подпись Telegram проверяется локально.
 
 ## Обновление и резервная копия
 
