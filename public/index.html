@@ -411,6 +411,24 @@
   .rail{scroll-padding-inline:4px}
   .rail .pcard{flex:none;width:156px;scroll-snap-align:start;text-align:left}
   .pc-sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .rail .acard{flex:none;width:104px;scroll-snap-align:start;display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center}
+  .ac-pic{width:96px;height:96px;border-radius:50%;background:var(--surface2) center/cover;display:grid;place-items:center;font-size:34px;font-weight:700;color:var(--muted);transition:transform .35s var(--ease)}
+  .acard:hover .ac-pic{transform:scale(1.06)}
+  .ac-name{font-size:13px;font-weight:600;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .sx{align-items:flex-start !important;padding-top:calc(env(safe-area-inset-top,0px) + 14vh) !important}
+  .sx-sug{margin-top:18px;max-height:52vh;overflow-y:auto;scrollbar-width:none}
+  .sx-sug:empty{display:none}
+  @keyframes sgIn{from{opacity:0;transform:translateY(10px) scale(.92)}to{opacity:1;transform:none}}
+  .sg-a{animation:sgIn .45s var(--ease) both;animation-delay:calc(var(--i,0)*50ms)}
+  .sg-art{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;padding:2px 2px 8px}
+  .sg-art::-webkit-scrollbar{display:none}
+  .sg-a{flex:none;width:84px;display:flex;flex-direction:column;align-items:center;gap:7px;padding:6px 2px;border-radius:14px;text-align:center;transition:background .2s}
+  .sg-a:hover{background:#ffffff0d}
+  .sg-a i{width:70px;height:70px;border-radius:50%;background:var(--surface2) center/cover;display:grid;place-items:center;font-style:normal;font-weight:700;color:var(--muted);font-size:22px}
+  .sg-a span{font-size:12px;font-weight:600;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .sg-q{display:block;width:100%;padding:11px 12px;border-radius:12px;font-size:14px;color:var(--muted);text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .sg-q:hover{background:#ffffff0d;color:var(--txt)}
+  .sg-q b{color:var(--txt);font-weight:600}
   .sec-row{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
   .sec-row .link,.sec-row .sub{font-size:12px;font-weight:500;color:var(--muted);margin:0}
 
@@ -424,11 +442,12 @@
     main{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 200px) !important}
     /* Верхняя строка (поиск + профиль) остаётся на месте при прокрутке, список под ней затухает */
     body::before{content:"";position:fixed;top:0;left:0;right:0;height:calc(env(safe-area-inset-top,0px) + 84px);background:linear-gradient(180deg,#0a0a0a 58%,#0a0a0a00);pointer-events:none;z-index:11}
-    .search{position:sticky !important;top:calc(env(safe-area-inset-top,0px) + 16px);z-index:14}
+    .search{position:fixed !important;top:calc(env(safe-area-inset-top,0px) + 16px);left:16px;right:auto;width:calc(100% - 86px) !important;max-width:none !important;margin:0 !important;z-index:19}
+    main{padding-top:calc(env(safe-area-inset-top,0px) + 82px) !important}
   }
   @media (min-width:601px) and (max-width:1024px){
     .tabbar,.player{left:0 !important;right:0 !important;margin-inline:auto;width:min(720px,calc(100% - 24px)) !important}
-    .search{width:min(560px,calc(100% - 120px)) !important;margin:0 auto 26px !important}
+    .search{left:50% !important;transform:translateX(-50%);width:min(560px,calc(100% - 120px)) !important}
     .me-btn{right:24px}
     main{padding-left:30px !important;padding-right:30px !important}
     .pgrid{grid-template-columns:repeat(auto-fill,minmax(160px,1fr)) !important}
@@ -609,6 +628,7 @@
     <div class="sx-kicker">Поиск</div>
     <input id="sxInput" type="search" placeholder="Исполнители, треки, альбомы" autocomplete="off">
     <div class="sx-hint">Enter — найти &nbsp;·&nbsp; Esc — закрыть</div>
+    <div class="sx-sug" id="sxSug"></div>
   </form>
 </div>
 
@@ -778,8 +798,8 @@ function showHome() {
     </div>
     <div id="myBox"></div>
     <div id="fpBox"></div>
-    <div class="section">Популярное</div>`);
-  load('/api/search?q=' + enc('хиты 2026'));
+    <div id="homeHint"></div>`);
+  if (!recent.length && !likes.length) $('#homeHint').innerHTML = '<p class="sub">Найдите любимых исполнителей через поиск: здесь появятся ваши недавние треки и артисты.</p>';
   loadFeatured();
   renderMyShelves();
 }
@@ -795,8 +815,9 @@ function showRecent() {
         <button class="btn" data-play-all ${recent.length ? '' : 'disabled'}>${I_PLAY} Слушать</button>
         ${recent.length ? '<button class="btn ghost" data-clear-recent>Очистить</button>' : ''}
       </div>
-    </div></div>`);
+    </div></div><div id="recArt"></div>`);
   renderTracks(recent);
+  paintArtists($('#recArt'));
 }
 
 function showSearch(q) {
@@ -1115,7 +1136,6 @@ $('#content').addEventListener('click', (e) => {
   if (go) return route(go.dataset.go);
   const rc = e.target.closest('[data-rec]');
   if (rc) { const [k, i] = rc.dataset.rec.split(':'); return play(Number(i), 0, recMap[k]); }
-  if (e.target.closest('[data-refresh-fy]')) return renderMyShelves();
   const fpc = e.target.closest('[data-fp]');
   if (fpc) return showFeatured(fpc.dataset.fp);
   const plCard = e.target.closest('[data-pl]');
@@ -1588,47 +1608,83 @@ async function showAdmin() {
   };
 }
 
-// ---------- Главная: недавние и персональные рекомендации ----------
+// ---------- Главная: недавние треки и любимые артисты ----------
 const recMap = {};
-const shuffle = (a) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-const artistCache = new Map();
-function artistTracks(name) {
-  if (!artistCache.has(name)) artistCache.set(name, api('/api/search?q=' + enc(name)).then((r) => r.tracks || []).catch(() => { artistCache.delete(name); return []; }));
-  return artistCache.get(name);
-}
-const rail = (title, tracks, key, extra = '') => {
+const rail = (title, tracks, key) => {
   recMap[key] = tracks;
-  return `<div class="section sec-row"><span>${esc(title)}</span>${extra}</div><div class="rail">${tracks.map((t, i) =>
+  return `<div class="section sec-row"><span>${esc(title)}</span></div><div class="rail">${tracks.map((t, i) =>
     `<button class="pcard" data-rec="${key}:${i}"><div class="pc-cover" style="${bg(t.cover)}"></div><div class="pc-name">${esc(t.title)}</div><div class="pc-sub">${esc(artistsStr(t))}</div></button>`).join('')}</div>`;
 };
-// Вкус пользователя: исполнители из лайков и истории, свежие прослушивания весят больше
-function tasteArtists() {
+// Артисты, которых слушает пользователь: свежие прослушивания и лайки весят больше
+function tasteArtists(n) {
   const w = new Map();
-  const add = (t, k) => (t.artists || []).forEach((a) => { if (a.name) w.set(a.name, (w.get(a.name) || 0) + k); });
+  const add = (t, k) => (t.artists || []).forEach((a) => {
+    if (!a.id || !a.name) return;
+    const e = w.get(String(a.id)) || { id: a.id, name: a.name, w: 0 };
+    e.w += k; w.set(String(a.id), e);
+  });
   recent.forEach((t, i) => add(t, 3 - (2 * i) / Math.max(1, recent.length)));
   likes.forEach((t) => add(t, 2));
-  return [...w].sort((a, b) => b[1] - a[1]).map((x) => x[0]);
+  return [...w.values()].sort((a, b) => b.w - a.w).slice(0, n);
 }
-async function renderMyShelves() {
+let artCov = new Map();
+try { artCov = new Map(JSON.parse(localStorage.getItem('wave.acov') || '[]')); } catch (_) {}
+async function artistCover(a) {
+  const k = String(a.id);
+  if (artCov.has(k)) return artCov.get(k);
+  try {
+    const list = (await api('/api/artists?q=' + enc(a.name))).artists || [];
+    const m = list.find((x) => String(x.id) === k) || list[0];
+    artCov.set(k, (m && m.cover) || '');
+    try { localStorage.setItem('wave.acov', JSON.stringify([...artCov])); } catch (_) {}
+    return artCov.get(k);
+  } catch (_) { return ''; }
+}
+const artistRail = (arts) => `<div class="section sec-row"><span>Ваши артисты</span></div><div class="rail">${arts.map((a) => {
+  const c = artCov.get(String(a.id));
+  return `<button class="acard" data-artist="${esc(a.id)}"><div class="ac-pic" style="${bg(c)}">${c ? '' : esc(a.name[0] || '')}</div><div class="ac-name">${esc(a.name)}</div></button>`;
+}).join('')}</div>`;
+async function paintArtists(el) {
+  const arts = tasteArtists(10);
+  if (!el || !arts.length) return;
+  el.innerHTML = artistRail(arts);
+  await Promise.all(arts.map(artistCover));
+  if (document.body.contains(el)) el.innerHTML = artistRail(arts);
+}
+function renderMyShelves() {
   const box = $('#myBox');
   if (!box) return;
-  const head = recent.length ? rail('Недавно слушали', recent.slice(0, 12), 'recent') : '';
-  box.innerHTML = head;
-  const top = tasteArtists().slice(0, 6);
-  if (!top.length) return;
-  const picks = shuffle(top).slice(0, 3);   // каждый заход и «Обновить» дают новую подборку
-  const lists = await Promise.all(picks.map(artistTracks));
-  if (view.type !== 'home' || $('#myBox') !== box) return;
-  const heard = new Set([...recent, ...likes].map((t) => t.id));
-  const fresh = lists.map((l) => l.filter((t) => !heard.has(t.id)));
-  const mix = [], seen = new Set();
-  for (let i = 0; mix.length < 14 && i < 12; i++) fresh.forEach((l) => { const t = l[i]; if (t && !seen.has(t.id)) { seen.add(t.id); mix.push(t); } });
-  let html = head;
-  if (mix.length >= 4) html += rail('Для вас', shuffle(mix), 'foryou', '<button class="link" data-refresh-fy>Обновить</button>');
-  const rest = fresh[0].filter((t) => !seen.has(t.id)).slice(0, 12);
-  if (rest.length >= 4) html += rail('Потому что вы слушали ' + picks[0], rest, 'because');
-  box.innerHTML = html;
+  box.innerHTML = (recent.length ? rail('Недавно слушали', recent.slice(0, 12), 'recent') : '') + '<div id="myArt"></div>';
+  paintArtists($('#myArt'));
 }
+
+// ---------- Подсказки поиска: артисты кружками (в окне поиска) ----------
+const sxSug = $('#sxSug');
+let sgId = 0, sgTimer;
+function drawSg(q, arts) {
+  sxSug.innerHTML = (arts.length ? `<div class="sg-art">${arts.slice(0, 8).map((a, i) =>
+    `<button type="button" class="sg-a" style="--i:${i}" data-sg-artist="${esc(a.id)}"><i style="${bg(a.cover)}">${a.cover ? '' : esc(a.name[0] || '')}</i><span>${esc(a.name)}</span></button>`).join('')}</div>` : '') +
+    `<button type="button" class="sg-q" data-sg-q>Искать <b>«${esc(q)}»</b></button>`;
+}
+sxInput.addEventListener('input', () => {
+  clearTimeout(sgTimer);
+  const q = sxInput.value.trim();
+  if (q.length < 2) { sgId++; sxSug.innerHTML = ''; return; }
+  sgTimer = setTimeout(async () => {
+    const my = ++sgId;
+    let arts = [];
+    try { arts = (await api('/api/artists?q=' + enc(q))).artists || []; } catch (_) {}
+    if (my === sgId && sxInput.value.trim() === q) drawSg(q, arts);
+  }, 250);
+});
+sxSug.addEventListener('click', (e) => {
+  const a = e.target.closest('[data-sg-artist]');
+  if (a) { closeSearch(); return showArtist(a.dataset.sgArtist); }
+  if (e.target.closest('[data-sg-q]')) { const q = sxInput.value.trim(); closeSearch(); $('#q').value = q; showSearch(q); }
+});
+
+// На узком экране короткая подсказка в поле поиска, чтобы текст не обрезался
+if (matchMedia('(max-width:480px)').matches) $('#q').placeholder = 'Поиск музыки';
 
 // ---------- Старт ----------
 renderPlaylists();

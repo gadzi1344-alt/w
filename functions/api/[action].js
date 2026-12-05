@@ -1,4 +1,4 @@
-// Cloudflare Pages Function: /api/search, /api/chart, /api/artist, /api/stream
+// Cloudflare Pages Function: /api/search, /api/artists, /api/chart, /api/artist, /api/stream
 // Токен берется из переменной окружения YAM_TOKEN.
 
 const API = 'https://api.music.yandex.net';
@@ -42,6 +42,17 @@ export async function onRequestGet({ params, request, env }) {
       const q = sp.get('q') || '';
       const d = await get(`/search?type=track&page=0&nocorrect=false&text=${encodeURIComponent(q)}`);
       return json({ tracks: (d.result?.tracks?.results || []).map(slim) });
+    }
+
+    // ---- Поиск исполнителей (для кружков в подсказках и на главной) ----
+    if (params.action === 'artists') {
+      const q = sp.get('q') || '';
+      const d = await get(`/search?type=artist&page=0&nocorrect=false&text=${encodeURIComponent(q)}`);
+      return json({
+        artists: (d.result?.artists?.results || []).slice(0, 10).map((a) => ({
+          id: a.id, name: a.name, cover: img(a.cover?.uri || a.ogImage, '200x200'),
+        })),
+      });
     }
 
     // ---- Топ-чарт (option: russia | world) ----
