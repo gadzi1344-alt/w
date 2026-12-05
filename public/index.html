@@ -286,7 +286,7 @@
   .full .bar{font-size:12px}
 
   /* ---------- Mobile ---------- */
-  @media (max-width:760px){
+  @media (max-width:1024px){
     .app{grid-template-columns:1fr;grid-template-rows:auto 1fr}
     .app{grid-template-columns:1fr}
     aside{position:static;width:auto;flex-direction:row;overflow-x:auto;overflow-y:hidden;padding:10px 12px;border-radius:0;border:0;border-bottom:1px solid var(--line);box-shadow:none;transition:none;gap:6px;align-items:center}
@@ -314,7 +314,7 @@
     .full .btns .main{width:60px;height:60px}
   }
   /* ---------- Телефон: приложение с нижними вкладками ---------- */
-  @media (max-width:760px){
+  @media (max-width:1024px){
     :root{--tab:64px}
     aside{display:none}
     .app{grid-template-columns:1fr}
@@ -383,7 +383,7 @@
     #sxInput{font-size:26px}
   }
   /* ---------- Мини-плеер на телефоне (финальные правила, перекрывают старые) ---------- */
-  @media (max-width:760px){
+  @media (max-width:1024px){
     .player{position:fixed !important;left:10px;right:10px;bottom:calc(var(--tab) + env(safe-area-inset-bottom,0px) + 6px);height:68px !important;padding:0 12px 0 10px !important;border:1px solid #2a2a2a;border-radius:20px;background:#161616f2;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);box-shadow:0 18px 40px #000a;display:grid !important;grid-template-columns:46px minmax(0,1fr) auto !important;gap:12px !important;align-items:center;z-index:21}
     .center{display:contents !important}
     .mini{display:block !important;order:0;width:46px;height:46px;border-radius:12px;background:var(--surface2) center/cover;box-shadow:0 6px 16px #0008}
@@ -398,7 +398,7 @@
     .btns .main svg{width:17px;height:17px}
   }
   /* ---------- Телефон: вкладки внизу, мини-плеер над ними ---------- */
-  @media (max-width:760px){
+  @media (max-width:1024px){
     .tabbar{left:10px !important;right:10px !important;bottom:calc(env(safe-area-inset-bottom,0px) + 10px) !important;height:64px !important;padding:4px 6px !important;border:1px solid #2a2a2a !important;border-radius:22px;background:#0e0e0ef5 !important;box-shadow:0 18px 40px #000a}
     .player{bottom:calc(env(safe-area-inset-bottom,0px) + 82px) !important;height:64px !important;left:10px !important;right:10px !important}
     .rail{margin:0 -16px 24px !important;padding:4px 16px 8px !important;scroll-padding-inline:16px !important}
@@ -413,6 +413,34 @@
   .pc-sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .sec-row{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
   .sec-row .link,.sec-row .sub{font-size:12px;font-weight:500;color:var(--muted);margin:0}
+
+  /* ---------- Адаптация: телефон, планшет, горизонтальный режим ---------- */
+  @supports (height:100dvh){html,body{height:100dvh}}
+  @media (max-width:1024px){
+    body::after{content:"";position:fixed;left:0;right:0;bottom:0;height:calc(env(safe-area-inset-bottom,0px) + 190px);background:linear-gradient(180deg,#0a0a0a00,#0a0a0a 62%);pointer-events:none;z-index:20}
+    .tabbar{background:#101010 !important;box-shadow:0 10px 30px #000c !important}
+    .player{background:#141414 !important;border:1px solid #2a2a2a !important;box-shadow:0 10px 30px #000c !important}
+    .search{width:calc(100% - 56px) !important;max-width:none !important;margin:0 0 22px !important}
+    main{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 200px) !important}
+    /* Верхняя строка (поиск + профиль) остаётся на месте при прокрутке, список под ней затухает */
+    body::before{content:"";position:fixed;top:0;left:0;right:0;height:calc(env(safe-area-inset-top,0px) + 84px);background:linear-gradient(180deg,#0a0a0a 58%,#0a0a0a00);pointer-events:none;z-index:11}
+    .search{position:sticky !important;top:calc(env(safe-area-inset-top,0px) + 16px);z-index:14}
+  }
+  @media (min-width:601px) and (max-width:1024px){
+    .tabbar,.player{left:0 !important;right:0 !important;margin-inline:auto;width:min(720px,calc(100% - 24px)) !important}
+    .search{width:min(560px,calc(100% - 120px)) !important;margin:0 auto 26px !important}
+    .me-btn{right:24px}
+    main{padding-left:30px !important;padding-right:30px !important}
+    .pgrid{grid-template-columns:repeat(auto-fill,minmax(160px,1fr)) !important}
+    .rail{margin:0 -30px 28px !important;padding:4px 30px 8px !important;scroll-padding-inline:30px !important}
+    .rail .pcard{width:156px !important}
+  }
+  @media (max-width:1024px) and (max-height:500px) and (orientation:landscape){
+    .tabbar{height:52px !important}
+    .tabbar span:not(.ic){display:none}
+    .player{height:56px !important;bottom:calc(env(safe-area-inset-bottom,0px) + 70px) !important}
+    main{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 150px) !important}
+  }
 
   /* Сайдбар раскрывается только при наведении на саму капсулу, а не на всю левую кромку */
   aside{pointer-events:none}
@@ -474,8 +502,8 @@
   .ad-t small{color:var(--muted);font-size:12px}
   .ad-t button{min-width:30px;height:30px;padding:0 10px;border-radius:999px;background:var(--surface2);flex:none;font-size:12px}
   @media (max-width:900px){.ad{grid-template-columns:1fr}}
-  @media (min-width:761px){.search{position:relative;left:-55px}}
-  @media (max-width:760px){.search{margin-right:56px !important}.me-btn{right:16px;top:calc(env(safe-area-inset-top,0px) + 19px)}.pf{top:8px;right:8px;bottom:8px;width:calc(100% - 16px)}}
+  @media (min-width:1025px){.search{position:relative;left:-55px}}
+  @media (max-width:1024px){.me-btn{right:16px;top:calc(env(safe-area-inset-top,0px) + 19px)}.pf{top:8px;right:8px;bottom:8px;width:calc(100% - 16px)}}
 </style>
 </head>
 <body>
