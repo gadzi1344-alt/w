@@ -1,0 +1,9 @@
+{
+  "name": "wave-player",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=20.6" },
+  "scripts": { "start": "node --env-file=.env server.js" },
+  "dependencies": { "better-sqlite3": "^11.5.0" }
+}

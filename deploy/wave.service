@@ -1,0 +1,17 @@
+[Unit]
+Description=Wave music player
+After=network.target
+
+[Service]
+Type=simple
+User=wave
+WorkingDirectory=/opt/wave
+ExecStart=/usr/bin/node --env-file=/opt/wave/.env /opt/wave/server.js
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+ProtectSystem=full
+ReadWritePaths=/opt/wave/data
+
+[Install]
+WantedBy=multi-user.target
