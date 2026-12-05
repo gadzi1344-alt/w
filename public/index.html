@@ -597,6 +597,14 @@
   @media (max-width:900px){.ad{grid-template-columns:1fr}}
   @media (min-width:1025px){.search{position:relative;left:-55px}}
   @media (max-width:1024px){.me-btn{right:16px;top:calc(env(safe-area-inset-top,0px) + 19px)}.pf{top:8px;right:8px;bottom:8px;width:calc(100% - 16px)}}
+  /* Телефон (касание): громкость управляется кнопками устройства (iOS её всё равно игнорирует), кнопки крупнее для пальца */
+  @media (pointer:coarse){
+    .vol,#vol{display:none!important}
+    .rep{width:44px;height:44px}
+    .pf-gear,.pf-x{width:44px;height:44px}
+    .pf-gear{top:10px;left:10px}
+    .pf-x{top:10px;right:10px}
+  }
 </style>
 </head>
 <body>
