@@ -62,6 +62,26 @@
   #plList button{display:block;width:100%;min-width:0;max-width:100%;padding:9px 14px;border-radius:999px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;box-sizing:border-box}
   #plList button.active{background:#ffffff1c;color:#fff}
   .sg-empty{padding:12px;font-size:13px;color:var(--dim)}
+  .pf-gear{position:absolute;top:16px;left:16px;width:34px;height:34px;border-radius:50%;background:#ffffff12;color:var(--muted);display:grid;place-items:center;transition:transform .5s var(--ease),background .25s,color .25s;z-index:2}
+  .pf-gear svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  .pf-gear:hover{transform:rotate(60deg);background:#ffffff24;color:var(--txt)}
+  .pf-set-h{font-size:22px;font-weight:800;letter-spacing:-.5px;text-align:center;margin:10px 0 18px}
+  .pf-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px;border-radius:16px;background:#ffffff0a;border:1px solid #ffffff10;margin-bottom:10px}
+  .pf-row b{display:block;font-size:14px}
+  .pf-row small{color:var(--muted);font-size:12px}
+  .pf-sw{width:50px;height:30px;border-radius:999px;background:#ffffff1c;position:relative;flex:none;transition:background .3s}
+  .pf-sw i{position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 2px 6px #0006;transition:transform .35s var(--ease)}
+  .pf-sw.on{background:#34c759}
+  .pf-sw.on i{transform:translateX(20px)}
+  /* Чёрно-белая тема: всё интерфейс и обложки без цвета */
+  body.bw{filter:grayscale(1);transition:filter .5s}
+  /* Liquid Glass: прозрачные стеклянные панели с размытием фона и бликом по краю */
+  body.glass{background:radial-gradient(900px 600px at 12% -12%,#4a5f8a40,transparent 60%),radial-gradient(800px 520px at 108% 112%,#7a4a8a33,transparent 60%),#0a0a0a}
+  body.glass .player,body.glass .tabbar,body.glass .nav,body.glass .ad-card,body.glass .pf-stat,body.glass .pf-row,body.glass .search input,body.glass .pf-in{
+    background:rgba(255,255,255,.07)!important;backdrop-filter:blur(22px) saturate(180%);-webkit-backdrop-filter:blur(22px) saturate(180%);
+    border-color:rgba(255,255,255,.16)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 18px 40px #0008!important}
+  body.glass .pf{background:rgba(16,16,16,.55)!important;backdrop-filter:blur(28px) saturate(180%);-webkit-backdrop-filter:blur(28px) saturate(180%);border:1px solid rgba(255,255,255,.14);box-shadow:inset 0 1px 0 rgba(255,255,255,.2),0 30px 80px #000c}
+  body.glass .pcard:hover,body.glass .row:hover{background:rgba(255,255,255,.08)}
   .nav button.active::before{display:none}
 
   /* Подписи плавно выезжают при наведении, в свёрнутом виде скрыты */
@@ -163,7 +183,8 @@
   .btns button:hover{color:var(--txt)}
   .btns button svg{width:18px;height:18px;fill:currentColor}
   .btns .main{width:36px;height:36px;background:var(--txt);color:#000}
-  .btns .rep{position:relative;color:var(--dim);transition:color .2s}
+  .btns{position:relative}
+  .btns .rep{position:absolute;left:100%;top:50%;transform:translateY(-50%);margin-left:14px;color:var(--dim);transition:color .2s}
   .btns .rep svg{transition:transform .3s var(--ease)}
   .btns .rep:hover{color:var(--txt)}
   .btns .rep.on{color:#fff}
@@ -1655,7 +1676,7 @@ function renderPf() {
   const sec = me.listen_sec || 0, hu = hueOf(me.name);
   const days = Math.max(1, Math.ceil((Date.now() / 1000 - me.created) / 86400));
   const ava = me.photo ? `${bg(me.photo)};background-size:cover;background-position:center` : '';
-  pfBody.innerHTML = `
+  pfBody.innerHTML = `<button class="pf-gear" data-pf="settings" title="Настройки"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
     <div class="st" style="--i:0"><div class="pf-ava" style="--h:${hu};${ava}">${me.photo ? '' : esc(me.name[0].toUpperCase())}</div>
       <div class="pf-name">${esc(me.name)}</div><div class="pf-role">${me.admin ? 'Администратор' : me.username ? '@' + esc(me.username) : 'Слушатель Wave'}</div></div>
     <div class="st" style="--i:1"><div class="pf-time" style="--h:${hu}">
@@ -1679,8 +1700,22 @@ function renderPf() {
   requestAnimationFrame(() => requestAnimationFrame(() => { const r = $('#pfRing'); if (r) r.style.strokeDashoffset = 339.3 * (1 - (sec % 3600) / 3600); }));
 }
 
-function renderGuest() {
+// Внешний вид: чёрно-белая тема и Liquid Glass. Хранится на этом устройстве.
+let look = {};
+try { look = JSON.parse(localStorage.getItem('wave.look') || '{}'); } catch (_) { look = {}; }
+function applyLook() {
+  document.body.classList.toggle('bw', !!look.bw);
+  document.body.classList.toggle('glass', !!look.glass);
+}
+function renderSettings() {
+  const row = (k, title, sub) => `<div class="pf-row"><div><b>${title}</b><small>${sub}</small></div><button class="pf-sw${look[k] ? ' on' : ''}" data-pf="sw" data-k="${k}" aria-label="${title}"><i></i></button></div>`;
   pfBody.innerHTML = `
+    <div class="pf-set-h">Настройки</div>
+    <div class="st" style="--i:1">${row('bw', 'Чёрно-белая', 'Весь интерфейс без цвета')}${row('glass', 'Liquid Glass', 'Стеклянные панели и плеер')}</div>
+    <div class="st" style="--i:2;margin-top:14px"><button class="pf-btn" data-pf="back">Назад</button></div>`;
+}
+function renderGuest() {
+  pfBody.innerHTML = `<button class="pf-gear" data-pf="settings" title="Настройки"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
     <div class="st" style="--i:0"><div class="pf-ava pf-guest" style="--h:210">${USER_SVG}</div></div>
     <div class="st" style="--i:1"><div class="pf-h" style="text-align:center">Вход через Telegram</div>
       <p class="pf-p" style="text-align:center">Аккаунт создаётся автоматически, имя и фото берутся из Telegram</p></div>
@@ -1712,6 +1747,14 @@ pfEl.addEventListener('click', async (e) => {
   if (!b) return;
   const a = b.dataset.pf;
   if (a === 'admin') { closePf(); showAdmin(); }
+  else if (a === 'settings') renderSettings();
+  else if (a === 'back') renderPf();
+  else if (a === 'sw') {
+    look[b.dataset.k] = !look[b.dataset.k];
+    try { localStorage.setItem('wave.look', JSON.stringify(look)); } catch (_) {}
+    applyLook();
+    b.classList.toggle('on', !!look[b.dataset.k]);
+  }
   else if (a === 'retry') { await loadMe(); renderPf(); }
   else if (a === 'out') {
     flushListen();
@@ -1987,6 +2030,7 @@ restoreState();
 loadMe();
 showHome();
 paintRepeat();
+applyLook();
 if ('serviceWorker' in navigator) {
   const hadController = !!navigator.serviceWorker.controller;
   let reloading = false;
