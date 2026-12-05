@@ -73,9 +73,6 @@
   .pf-sw i{position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 2px 6px #0006;transition:transform .35s var(--ease)}
   .pf-sw.on{background:#34c759}
   .pf-sw.on i{transform:translateX(20px)}
-  /* Светлая тема: инверсия с сохранением оттенков; обложки инвертируются обратно и остаются как были */
-  body.bw{filter:invert(1) hue-rotate(180deg);transition:filter .5s}
-  body.bw .thumb,body.bw .pc-cover,body.bw .mini,body.bw #nowCover,body.bw .ph .cover,body.bw .ph .avatar,body.bw .ac-pic,body.bw .ad-t i,body.bw .sg-a i{filter:invert(1) hue-rotate(180deg)}
   /* Liquid Glass: прозрачные стеклянные панели с размытием фона и бликом по краю */
   body.glass{background:radial-gradient(900px 600px at 12% -12%,#4a5f8a40,transparent 60%),radial-gradient(800px 520px at 108% 112%,#7a4a8a33,transparent 60%),#0a0a0a}
   body.glass .player,body.glass .tabbar,body.glass .nav,body.glass .ad-card,body.glass .pf-stat,body.glass .pf-row,body.glass .search input,body.glass .pf-in{
@@ -1718,16 +1715,14 @@ function renderPf() {
 // Внешний вид: чёрно-белая тема и Liquid Glass. Хранится на этом устройстве.
 let look = {};
 try { look = JSON.parse(localStorage.getItem('wave.look') || '{}'); } catch (_) { look = {}; }
-look.bw = false; // при заходе всегда тёмная тема
 function applyLook() {
-  document.body.classList.toggle('bw', !!look.bw);
   document.body.classList.toggle('glass', !!look.glass);
 }
 function renderSettings() {
   const row = (k, title, sub) => `<div class="pf-row"><div><b>${title}</b><small>${sub}</small></div><button class="pf-sw${look[k] ? ' on' : ''}" data-pf="sw" data-k="${k}" aria-label="${title}"><i></i></button></div>`;
   pfBody.innerHTML = `
     <div class="pf-set-h">Настройки</div>
-    <div class="st" style="--i:1">${row('bw', 'Светлая тема', 'Белый дизайн вместо чёрного')}${row('glass', 'Liquid Glass', 'Стеклянные панели и плеер')}</div>
+    <div class="st" style="--i:1">${row('glass', 'Liquid Glass', 'Стеклянные панели и плеер')}</div>
     <div class="st" style="--i:2;margin-top:14px"><button class="pf-btn" data-pf="back">Назад</button></div>`;
 }
 function renderGuest() {
