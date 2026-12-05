@@ -50,22 +50,38 @@ async function checkWidget(obj, token) {
   return rest;
 }
 
-let ready;
-const init = (db) =>
-  ready ||
-  (ready = db
-    .batch([
-      db.prepare('CREATE TABLE IF NOT EXISTS tg_users(id INTEGER PRIMARY KEY AUTOINCREMENT, tg_id INTEGER UNIQUE NOT NULL, username TEXT, first_name TEXT, photo TEXT, listen_sec INTEGER DEFAULT 0, created INTEGER)'),
-      db.prepare('CREATE TABLE IF NOT EXISTS tg_sessions(token TEXT PRIMARY KEY, user_id INTEGER, created INTEGER)'),
-      db.prepare("CREATE TABLE IF NOT EXISTS fp(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, category TEXT, cover TEXT, tracks TEXT DEFAULT '[]', created INTEGER)"),
-    ])
-    .catch((e) => { ready = null; throw e; }));
+import { initDb } from '../../lib/db.js';
+import { collectStats } from '../../lib/stats.js';
+
+// Санитизация личных данных: режем размеры, отбрасываем мусор
+function cleanSync(d) {
+  const arr = (x, n) => (Array.isArray(x) ? x.slice(0, n) : []);
+  const track = (t) => {
+    if (!t || t.id == null) return null;
+    const artists = typeof t.artists === 'string'
+      ? t.artists.slice(0, 200)
+      : arr(t.artists, 10).map((a) => ({ id: String(a?.id ?? ''), name: String(a?.name || '').slice(0, 100) }));
+    return {
+      id: String(t.id).slice(0, 64), title: String(t.title || '').slice(0, 200), artists,
+      duration: Number(t.duration) || 0, cover: String(t.cover || '').slice(0, 500),
+    };
+  };
+  const tracks = (x, n) => arr(x, n).map(track).filter(Boolean);
+  return {
+    likes: tracks(d.likes, 1000),
+    recent: tracks(d.recent, 50),
+    playlists: arr(d.playlists, 200).filter((p) => p && p.id != null).map((p) => ({
+      id: String(p.id).slice(0, 64), name: String(p.name || '').slice(0, 120),
+      cover: String(p.cover || '').slice(0, 500), tracks: tracks(p.tracks, 500),
+    })),
+  };
+}
 
 export async function onRequest({ request, env, params }) {
   if (!env.DB) return json({ error: 'Не подключена база данных' }, 500);
   try {
     const db = env.DB;
-    await init(db);
+    await initDb(db);
     const a = params.action;
     const sp = new URL(request.url).searchParams;
     const post = request.method === 'POST';
@@ -110,6 +126,17 @@ export async function onRequest({ request, env, params }) {
 
     if (a === 'me') return json({ user: pub(user) });
 
+    if (a === 'sync' && !post) {
+      if (!user) return json({ error: 'Нужен вход' }, 401);
+      const r = await db.prepare('SELECT data, updated FROM user_data WHERE user_id = ?').bind(user.id).first();
+      return json({ data: r ? JSON.parse(r.data) : null, updated: r ? Number(r.updated) : 0 });
+    }
+
+    if (a === 'stats') {
+      if (!isAdmin) return json({ error: 'Только для администратора' }, 403);
+      return json(await collectStats(db));
+    }
+
     if (a === 'featured') {
       const id = sp.get('id');
       if (id) {
@@ -127,6 +154,20 @@ export async function onRequest({ request, env, params }) {
     }
 
     if (!post) return json({ error: 'Не найдено' }, 404);
+
+    if (a === 'sync') {
+      if (!user) return json({ error: 'Нужен вход' }, 401);
+      if (!body || !body.data || typeof body.data !== 'object') return json({ error: 'Нет данных' }, 400);
+      const upd = Math.min(Math.floor(Number(body.updated)) || 0, now() * 1000 + 60000);
+      const data = JSON.stringify(cleanSync(body.data));
+      if (data.length > 900000) return json({ error: 'Слишком много данных' }, 413);
+      const cur = await db.prepare('SELECT data, updated FROM user_data WHERE user_id = ?').bind(user.id).first();
+      // Более старая версия не должна затирать новую (например, с давно открытой вкладки)
+      if (cur && Number(cur.updated) > upd) return json({ ok: false, updated: Number(cur.updated), data: JSON.parse(cur.data) });
+      await db.prepare('INSERT INTO user_data(user_id, data, updated) VALUES(?,?,?) ON CONFLICT(user_id) DO UPDATE SET data = excluded.data, updated = excluded.updated')
+        .bind(user.id, data, upd).run();
+      return json({ ok: true, updated: upd });
+    }
 
     if (a === 'logout') {
       if (token) await db.prepare('DELETE FROM tg_sessions WHERE token = ?').bind(await sha(token)).run();

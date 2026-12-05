@@ -6,6 +6,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import Database from 'better-sqlite3';
 import { startBot } from './bot.js';
+import { collectStats } from './functions/lib/stats.js';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC = path.join(root, 'public');
@@ -135,7 +136,10 @@ const server = http.createServer(async (req, res) => {
 });
 
 server.listen(PORT, HOST, () => console.log(`Wave: http://${HOST}:${PORT}  (БД: ${DB_PATH})`));
-if (process.env.TG_BOT_TOKEN && process.env.PUBLIC_URL) startBot({ token: process.env.TG_BOT_TOKEN, url: process.env.PUBLIC_URL });
+const admins = String(process.env.ADMIN_TG || 'bibnaq').split(',').map((x) => x.trim().replace(/^@/, '').toLowerCase()).filter(Boolean);
+const isAdmin = (from) => !!from && (admins.includes(String(from.id)) || (!!from.username && admins.includes(from.username.toLowerCase())));
+if (process.env.TG_BOT_TOKEN && process.env.PUBLIC_URL)
+  startBot({ token: process.env.TG_BOT_TOKEN, url: process.env.PUBLIC_URL, getStats: () => collectStats(env.DB), isAdmin });
 else console.log('Telegram-бот выключен: задайте TG_BOT_TOKEN и PUBLIC_URL в .env');
 const stop = () => { server.close(); sqlite.close(); process.exit(0); };
 process.on('SIGTERM', stop);
